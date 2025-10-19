@@ -24,7 +24,9 @@ import {
   Key,
   Check,
   Eye,
-  EyeOff
+  EyeOff,
+  Plus,
+  Tag
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -51,9 +53,14 @@ interface SecuritySettings {
   maxLoginAttempts: number;
 }
 
+interface CategoryForm {
+  name: string;
+  description: string;
+}
+
 export default function Settings() {
   const { theme, toggleTheme } = useThemeStore();
-  const { user } = useAuthStore();
+  const { user, accessToken } = useAuthStore();
   const { toast } = useToast();
   const { t } = useTranslation();
 
@@ -86,6 +93,13 @@ export default function Settings() {
     newPassword: "",
     confirmPassword: "",
   });
+
+  const [categoryForm, setCategoryForm] = useState<CategoryForm>({
+    name: "",
+    description: "",
+  });
+
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
 
   const saveSystemSettings = () => {
     toast({
@@ -147,6 +161,56 @@ export default function Settings() {
       confirmPassword: "",
     });
     setShowChangePassword(false);
+  };
+
+  const addCategory = async () => {
+    if (!categoryForm.name.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a category name.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAddingCategory(true);
+    try {
+      const response = await fetch("http://localhost:5002/api/categories", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+        },
+        body: JSON.stringify({
+          name: categoryForm.name,
+          description: categoryForm.description,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to add category");
+      }
+
+      const data = await response.json();
+
+      toast({
+        title: "Success",
+        description: `Category "${categoryForm.name}" has been added successfully.`,
+      });
+
+      setCategoryForm({
+        name: "",
+        description: "",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add category. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAddingCategory(false);
+    }
   };
 
   return (
@@ -214,58 +278,42 @@ export default function Settings() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Globe className="h-5 w-5" />
-                  Preferences
+                  <Tag className="h-5 w-5" />
+                  Add Product Category
                 </CardTitle>
                 <CardDescription>
-                  Regional settings and appearance
+                  Create a new product category for your inventory
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="currency">Currency</Label>
-                  <Select value={systemSettings.currency} onValueChange={(value) => setSystemSettings({...systemSettings, currency: value})}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD - US Dollar</SelectItem>
-                      <SelectItem value="EUR">EUR - Euro</SelectItem>
-                      <SelectItem value="GBP">GBP - British Pound</SelectItem>
-                      <SelectItem value="CAD">CAD - Canadian Dollar</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="timezone">Timezone</Label>
-                  <Select value={systemSettings.timezone} onValueChange={(value) => setSystemSettings({...systemSettings, timezone: value})}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="America/New_York">Eastern Time (ET)</SelectItem>
-                      <SelectItem value="America/Chicago">Central Time (CT)</SelectItem>
-                      <SelectItem value="America/Denver">Mountain Time (MT)</SelectItem>
-                      <SelectItem value="America/Los_Angeles">Pacific Time (PT)</SelectItem>
-                      <SelectItem value="Europe/London">London (GMT)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label className="text-base">Dark Mode</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Switch between light and dark themes
-                    </p>
-                  </div>
-                  <Switch
-                    checked={theme === 'dark'}
-                    onCheckedChange={toggleTheme}
+                  <Label htmlFor="categoryName">Category Name *</Label>
+                  <Input
+                    id="categoryName"
+                    placeholder="e.g., Transport, Electronics, Clothing"
+                    value={categoryForm.name}
+                    onChange={(e) => setCategoryForm({...categoryForm, name: e.target.value})}
+                    disabled={isAddingCategory}
                   />
                 </div>
-                <Button onClick={saveSystemSettings} className="w-full">
-                  <Save className="mr-2 h-4 w-4" />
-                  Save Preferences
+                <div className="space-y-2">
+                  <Label htmlFor="categoryDescription">Description</Label>
+                  <Textarea
+                    id="categoryDescription"
+                    placeholder="e.g., This category is about transports"
+                    value={categoryForm.description}
+                    onChange={(e) => setCategoryForm({...categoryForm, description: e.target.value})}
+                    disabled={isAddingCategory}
+                    rows={4}
+                  />
+                </div>
+                <Button
+                  onClick={addCategory}
+                  className="w-full"
+                  disabled={isAddingCategory}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {isAddingCategory ? "Adding Category..." : "Add Category"}
                 </Button>
               </CardContent>
             </Card>

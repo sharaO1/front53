@@ -1617,6 +1617,27 @@ export default function Warehouse() {
     }
   };
 
+  const isProductExpired = (expiryDate?: string): boolean => {
+    if (!expiryDate) return false;
+    try {
+      const expDate = new Date(expiryDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      expDate.setHours(0, 0, 0, 0);
+      return expDate < today;
+    } catch {
+      return false;
+    }
+  };
+
+  const getExpiredBadge = () => {
+    return (
+      <Badge variant="destructive" className="bg-red-500 text-white">
+        {t("warehouse.expired")}
+      </Badge>
+    );
+  };
+
   const formatReason = (reason: string): string => {
     const r = String(reason || "").toLowerCase();
     if (r === "purchase") return t("warehouse.purchase");
@@ -2869,19 +2890,16 @@ export default function Warehouse() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              {t("warehouse.total_value")}
+              {t("warehouse.expired")}
             </CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-500" />
+            <AlertTriangle className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              $
-              {products
-                .reduce((sum, p) => sum + p.sellingPrice, 0)
-                .toLocaleString()}
+            <div className="text-2xl font-bold text-red-600">
+              {products.filter((p) => isProductExpired(p.expiryDate)).length}
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("warehouse.current_inventory_value")}
+              {t("warehouse.expired_products")}
             </p>
           </CardContent>
         </Card>
@@ -2989,7 +3007,15 @@ export default function Warehouse() {
                             {t("warehouse.max_stock")}: {product.maxStock}
                           </div>
                         </TableCell>
-                        <TableCell>{getStatusBadge(calculateStatus(getVisibleQuantity(product), product.minStock))}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1">
+                            {isProductExpired(product.expiryDate) ? (
+                              getExpiredBadge()
+                            ) : (
+                              getStatusBadge(calculateStatus(getVisibleQuantity(product), product.minStock))
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell>
                           <div className="font-medium">
                             ${product.sellingPrice.toLocaleString()}
@@ -4406,6 +4432,17 @@ export default function Warehouse() {
               {t("warehouse.product_details_desc")}
             </DialogDescription>
           </DialogHeader>
+          {selectedProduct && isProductExpired(selectedProduct.expiryDate) && (
+            <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-md p-3 flex items-start gap-2">
+              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+              <div className="text-sm text-red-800 dark:text-red-200">
+                <div className="font-semibold">{t("warehouse.expired")}</div>
+                <div className="text-xs mt-0.5">
+                  {t("warehouse.expiry_date")}: {selectedProduct.expiryDate}
+                </div>
+              </div>
+            </div>
+          )}
           {selectedProduct && (
             <DetailCard
               title={selectedProduct.name}
@@ -4559,6 +4596,11 @@ export default function Warehouse() {
                   <div>
                     📅 {t("warehouse.created")}: {selectedProduct.createdAt}
                   </div>
+                  {selectedProduct.expiryDate && (
+                    <div>
+                      ⏰ {t("warehouse.expiry_date")}: {selectedProduct.expiryDate}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <div>
